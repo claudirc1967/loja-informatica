@@ -1,148 +1,87 @@
-# 📄 Guia de execução penal resumida — UC-GUIA-02
+# 🏠 Visão geral do Portal PEC
 
-> [← Catálogo de fluxos](CATALOGO_FLUXOS.md#documentos-e-guias) | [Visão geral](../README.md) | [Recursos REST](../arquitetura/ARQUITETURA_AS_IS.md#recursos-rest)
+> [← Apresentação do repositório](../README.md)
 
-A modalidade **resumida** de **INV-11** gera um PDF de execução penal a partir da tela `/guia-execucao-penal-resumida`. O cliente chama `GET /relatorio/execucaoresumida` e salva o blob como `GuiaExecucaoPenalResumida-PEC{numero}.pdf`. No servidor, `RelatorioController.execucaoResumida` reutiliza o bloco comum de parâmetros (`relatorioComun`), acrescenta apenas a lista de condenações e um `JREmptyDataSource`, e compila o modelo Jasper `relatorioResumido.jrxml`.
+O Portal PEC permite consultar processos de execução criminal do Tribunal de Justiça do Estado do Rio Grande do Sul (TJRS). A pesquisa leva à ficha do sentenciado e às informações da execução, como condenações, audiências, movimentações e documentos. O sistema também gera guias de execução penal em PDF.
 
-Cobertura: **parcialmente mapeada**. Layout visual do PDF e equivalência com instância institucional **não** foram comparados. A página da guia completa permanece em elaboração; as diferenças abaixo vêm do código do mesmo controlador.
+## 🗺️ Da pesquisa às informações do processo
 
-## 📜 História e condições de uso
+A consulta começa pela identificação do PEC ou do sentenciado. Na tela inicial, a busca pelo número atual ou antigo do PEC fica sempre disponível; as abas de pesquisa por nome do apenado (com ano de nascimento opcional) e por número da OAB do advogado aparecem conforme o estado de autenticação no navegador. A API REST de sentenciados aceita ainda parâmetros adicionais — como nome da mãe, número SUSEPE e RG com UF — que não possuem campos próprios no formulário web.
 
-| Item | Detalhamento |
+Depois de selecionar um resultado, o usuário pode consultar a ficha cadastral e o resumo da pena. A tela reúne identificação, filiação, naturalidade, estabelecimento prisional, juizado atual, pena total e dias remidos e detraídos.
+
+As demais consultas acompanham o mesmo contexto de execução: condenações e delitos, audiências, movimentações, pedidos e decisões, notas de expediente e documentos. A consulta de dados de segundo grau abre uma página externa ao portal.
+
+## 📚 Consultas por assunto
+
+| Assunto | O que pode ser consultado |
 | --- | --- |
-| Ator | Usuário com PEC e número de pena no contexto `PecService`. |
-| Objetivo | Obter o PDF da guia resumida no navegador. |
-| Gatilho | Abertura de `/guia-execucao-penal-resumida` (`GuiaExecusaoPenalResumidaComponent.ngOnInit`). |
-| Pré-condições | `numeroPEC` e `numeroPena` preenchidos; senão, modal e **sem** HTTP. |
-| Entradas HTTP | `codigoSentenciado`, `numeroPenaTotal` (`@NotNull`). |
-| Sucesso | PDF (`application/pdf`) com `Content-Disposition: attachment; filename=GuiaExecucaoPenalResumida.pdf`; cliente salva `GuiaExecucaoPenalResumida-PEC{pec}.pdf`. |
-| Chamada | `GET …/relatorio/execucaoresumida?codigoSentenciado=…&numeroPenaTotal=…` |
+| Acesso e pesquisa | Entrada e saída do usuário, pesquisa de PEC e seleção do sentenciado. |
+| Dados pessoais e pena | Ficha cadastral e resumo da pena total selecionada. |
+| Acompanhamento da execução | Condenações, delitos, audiências, movimentações, pedidos, decisões e notas de expediente. |
+| Documentos e guias | Documentos por comarca e guias de execução penal completa e resumida em PDF. |
+| Segundo grau | Acesso à consulta externa de dados de segundo grau. |
 
-## 🗺️ Entrada e navegação
+O [catálogo de fluxos](funcional/CATALOGO_FLUXOS.md) relaciona essas consultas aos recursos da aplicação. Também distingue os recursos de API sem tela própria, como incidentes e frações da pena, e os contratos de eDocs, sem ligação com telas ou implementação servidora localizada.
 
-Rota Angular `/guia-execucao-penal-resumida` (breadcrumb **Guia de Execução Penal Resumida**), item de menu homônimo. O diretório do componente no frontend usa a grafia `guia-execusao-penal-resumida` (sem “c” em “execução”).
+## 🔗 Alcance e dependências
 
-1. Habilita a barra de pesquisa de PEC.
-2. Lê o contexto compartilhado.
-3. Sem identificadores: modal `"Por favor acesse a tela Consultar Pec para requisitar suas informações."`
-4. Com identificadores: `RelatorioService.getGuiaExecucaoPenalResumida` dispara o `GET` e o salvamento do blob.
-5. A tela mostra texto de espera via `loaderService.isLoading` e, quando não há loading, `"Arquivo PDF disponibilizado."` Há um botão oculto que chama de novo o mesmo serviço (`hello()`).
+Os módulos identificados concentram operações de leitura, visualização e download, sem telas ou serviços de cadastro e alteração processual no código analisado.
 
-<a id="navegacao-guia-resumida"></a>
+O sistema depende de serviços e rotinas que vão além da interface web. As consultas usam dados e funções Oracle; as guias dependem de modelos de relatório; a autenticação exige confirmação da implementação servidora e das permissões efetivas. A exibição de uma opção de pesquisa no navegador, por si só, não estabelece autorização para consultar dados no servidor.
 
-### 🗺️ Fluxo de navegação
+O detalhamento dos pontos que dependem de verificação complementar no ambiente do TJRS está na [arquitetura](arquitetura/ARQUITETURA_AS_IS.md#dependencias-a-confirmar).
 
-```mermaid
-flowchart TD
-    MENU["Menu: Guia de Execução Penal Resumida"]
-    ROTA["Rota /guia-execucao-penal-resumida"]
-    CTX{"PEC e número da pena no contexto?"}
-    AVISO["Modal: acessar Consultar Pec"]
-    HTTP["GET /relatorio/execucaoresumida"]
-    PDF["PDF salvo no navegador"]
-    MENU --> ROTA
-    ROTA --> CTX
-    CTX -->|"Não"| AVISO
-    CTX -->|"Sim"| HTTP
-    HTTP --> PDF
-```
+## 🧭 Continue a consulta
 
-## 🧭 Da requisição ao PDF
+### Orientação e uso
 
-```mermaid
-sequenceDiagram
-    participant Tela as Tela guia resumida
-    participant HTTP as RelatorioService Angular
-    participant REST as RelatorioController
-    participant EJB as RelatorioServiceImpl e demais serviços
-    participant JAS as JasperReports
-    Tela->>HTTP: numeroPEC e numeroPena
-    HTTP->>REST: GET /relatorio/execucaoresumida
-    REST->>EJB: listaCondenacoes e relatorioComun
-    REST->>REST: adicionarRelatorioResumido
-    REST->>EJB: gerarPdf relatorioResumido
-    EJB->>JAS: compile e fill /reports/relatorioResumido.jrxml
-    JAS-->>EJB: bytes PDF
-    EJB-->>REST: byte array
-    REST-->>HTTP: application/pdf
-    HTTP-->>Tela: saveAs GuiaExecucaoPenalResumida-PEC.pdf
-```
-
-## 🔌 Contrato e camadas
-
-| Camada | Elemento |
+| Para entender… | Consulte |
 | --- | --- |
-| Rota / menu | `/guia-execucao-penal-resumida` · `GuiaExecusaoPenalResumidaComponent` |
-| Cliente HTTP | `RelatorioService.getGuiaExecucaoPenalResumida` (`responseType: blob`) |
-| REST | `@Path("/relatorio")` · `@Path("/execucaoresumida")` · `GET` · PDF |
-| Controller | `RelatorioController.execucaoResumida` |
-| Geração | `RelatorioServiceImpl.gerarPdf("relatorioResumido", parametros)` → `/reports/relatorioResumido.jrxml` |
-| Nome no enum | `ParametroGuiaExecucao.RELATORIO_RESUMIDO` = `"relatorioResumido"` (confirmado no catálogo original de recursos) |
+| Como uma consulta começa e qual resultado oferece | [Catálogo de fluxos funcionais](funcional/CATALOGO_FLUXOS.md) |
+| Como interface, serviços e dados se conectam | [Arquitetura AS-IS](arquitetura/ARQUITETURA_AS_IS.md) |
+| Quais controles de acesso aparecem na aplicação | [Segurança e acesso](arquitetura/ARQUITETURA_AS_IS.md#seguranca-e-acesso) · [Segurança, permissões e dados pessoais AS-IS](arquitetura/SEGURANCA_PERMISSOES_AS_IS.md) |
+| Como navegar e operar as telas descritas no código | [Manual funcional preliminar](manual/MANUAL_FUNCIONAL_PRELIMINAR.md) |
+| Quais recursos REST existem, que parâmetros recebem e quem os chama | [Catálogo de endpoints e contratos REST](tecnico/CATALOGO_ENDPOINTS_REST.md) |
+| Quais etapas dependem de componentes institucionais ou de verificação em execução | [Alcance e dependências dos fluxos](funcional/CATALOGO_FLUXOS.md#cobertura-dos-fluxos) |
 
-## 🗄️ Composição no controlador
+### Acesso e ficha
 
-Ordem em `execucaoResumida`:
-
-1. `listaCondenacoes` — mesma orquestração de condenações usada na completa (serviço de condenações ASC + CNJ quando processo/comarca ≠ -1).
-2. `relatorioComun` — bloco compartilhado com a guia completa (ver abaixo).
-3. `adicionarRelatorioResumido` — define `REPORT_DATA_SOURCE` como `JREmptyDataSource` e `SUB_CONDENACOES` com a lista.
-4. `gerarPdf` com modelo `relatorioResumido`.
-
-### Conteúdo de `relatorioComun` (compartilhado)
-
-Preenche, entre outros: tipo/descrição de pena, dados CNJ e cabeçalho, provisório, demais frações, pena total, dados pessoais e endereços, dados da pena, controle de pena, previsão de benefício (usa `existeHistoricoPena` sobre `HISTORICO_CALCULO_PENA`), PRD, demonstrativo de cálculo, eventual cálculo não homologado, RJI e `SUB_DADOS_SENTENCIADO` / `SUB_CONSULTA_DEMONSTRATIVO_CALCULO`.
-
-### Modelo Jasper
-
-Arquivo presente: `wsvecconsultas-web/.../reports/relatorioResumido.jrxml`. Sub-relatórios referenciados no modelo incluem `dadosDoPEC.jasper`, `demostrativoDeCalculo.jasper` e `condenacoes.jasper` (via `SUBREPORT_DIR` = `/reports/`). Existe também `relatorioResumidoPai.jrxml` no pacote; o enum/caminho usado em `gerarPdf` aponta para **`relatorioResumido`**, não para `relatorioResumidoPai`.
-
-## 📜 Diferenças comprovadas em relação à guia completa
-
-| Aspecto | Guia resumida (`execucaoResumida`) | Guia completa (`execucaoCompleta`) |
-| --- | --- | --- |
-| Endpoint | `/relatorio/execucaoresumida` | `/relatorio/execucaocompleta` |
-| Modelo Jasper | `relatorioResumido.jrxml` | `relatorioPai.jrxml` |
-| Nome do PDF (header) | `GuiaExecucaoPenalResumida.pdf` | `GuiaExecucaoPenalCompleta.pdf` |
-| Nome no cliente | `GuiaExecucaoPenalResumida-PEC{pec}.pdf` | `GuiaExecucaoPenalCompleta-PEC{pec}.pdf` |
-| Bloco `relatorioComun` | Sim | Sim |
-| Lista de condenações + CNJ | Sim (`adicionarRelatorioResumido`) | Sim (`adicionarRelatorioCompleto`) |
-| Lista de movimentos | **Não** montada neste método | Sim (`consultaMovimentos` / DTO de movimento) |
-| Lista de históricos `HISTORICO_PENA` | **Não** (`listaHistoricosPena` não chamada) | Sim |
-| Pedidos e decisões | **Não** | Sim |
-| `REPORT_DATA_SOURCE` | `JREmptyDataSource` | `JRBeanCollectionDataSource` dos movimentos |
-| Histórico de cálculo / flag | Via `relatorioComun` (`existeHistoricoPena` em `HISTORICO_CALCULO_PENA`) | Idem no comum, além da lista de `HISTORICO_PENA` na completa |
-
-Não se afirma equivalência visual/numérica do PDF gerado com o ambiente institucional.
-
-## ⚠️ Erros e limites
-
-| Situação | Comportamento |
+| Para entender… | Consulte |
 | --- | --- |
-| PEC/pena ausentes | Modal; sem chamada HTTP. |
-| Falha HTTP / Jasper | `subscribe` do cliente sem callback `error` próprio; depende do interceptor. |
-| Sub-relatórios `.jasper` | Compilação/fill depende dos artefatos em `/reports/` no classpath; detalhe fino do layout PENDENTE. |
-| Botão oculto `hello()` | Permite redisparar o download sem sair da rota. |
+| Como funcionam os critérios, filtros e resultados da pesquisa de PEC | [Consulta de PEC por número, nome e OAB](funcional/FLUXO_CONSULTA_PEC.md) |
+| O que a ficha do sentenciado apresenta e de onde vem cada campo | [Dados pessoais do sentenciado](funcional/FLUXO_DADOS_PESSOAIS.md) |
+| Login, sessão e logout no cliente | [Acesso, sessão e logout](funcional/FLUXO_ACESSO_SESSAO.md) |
+| Resumo da pena e cálculos exibidos | [Resumo da pena](funcional/FLUXO_RESUMO_PENA.md) |
 
-## 📆 Cenários de verificação sugeridos
+### Acompanhamento da execução
 
-| Cenário | Condição | Esperado |
-| --- | --- | --- |
-| GUIA-R-01 | Abrir rota sem PEC/pena | Modal; sem `GET execucaoresumida`. |
-| GUIA-R-02 | PEC/pena válidos | `GET` com os dois query params; PDF salvo com prefixo `GuiaExecucaoPenalResumida-PEC`. |
-| GUIA-R-03 | Comparar payload com completa | Resumida sem coleções de movimento, histórico de pena e pedidos no `adicionarRelatorio*`; modelo `relatorioResumido`. |
-| GUIA-R-04 | Conferir recurso Jasper | Classpath contém `reports/relatorioResumido.jrxml` alinhado ao enum. |
-
-## 🔗 Referências de implementação
-
-| Camada | Arquivos |
+| Para entender… | Consulte |
 | --- | --- |
-| Rota e menu | `app-routing.module.ts`, `header/header.component.html` |
-| Tela | `guia-execusao-penal-resumida.component.ts`, `.html` |
-| Serviço HTTP | `services/relatorio.service.ts` (`getGuiaExecucaoPenalResumida`) |
-| Contrato / controller | `IRelatorioController.java`, `RelatorioController.java` (`execucaoResumida`, `relatorioComun`, `adicionarRelatorioResumido`) |
-| Serviço / enum | `RelatorioServiceImpl.gerarPdf`, `ParametroGuiaExecucao.java` |
-| Modelo | `reports/relatorioResumido.jrxml` (e correlatos referenciados no JRXML) |
+| Lista de condenações do PEC | [Lista de condenações](funcional/FLUXO_CONDENACOES_LISTA.md) |
+| Detalhe de uma condenação (seleção por id) | [Detalhe de condenação](funcional/FLUXO_CONDENACAO_DETALHE.md) |
+| Audiências em aberto (sem resultado registrado) | [Consulta de audiências](funcional/FLUXO_AUDIENCIAS.md) |
+| Movimentações e navegação entre páginas | [Consulta de movimentações](funcional/FLUXO_MOVIMENTACOES.md) |
+| Pedidos de benefícios, decisões e solicitante | [Pedidos e decisões](funcional/FLUXO_PEDIDOS_DECISOES.md) |
+| Notas de expediente / publicações | [Notas de expediente](funcional/FLUXO_NOTAS_EXPEDIENTE.md) |
 
-Relação no inventário: [Catálogo — documentos e guias](CATALOGO_FLUXOS.md#documentos-e-guias) · [Histórico da pena / flag nas guias](FLUXO_HISTORICO_PENA_API.md)
+### Documentos e guias
 
-> [← Catálogo de fluxos](CATALOGO_FLUXOS.md#documentos-e-guias) | [Visão geral](../README.md) | [Arquitetura →](../arquitetura/ARQUITETURA_AS_IS.md)
+| Para entender… | Consulte |
+| --- | --- |
+| Listagem de documentos por comarca | [Listagem de documentos por comarca](funcional/FLUXO_DOCUMENTOS_LISTAGEM.md) |
+| Download do arquivo binário do documento | [Download de documento por comarca](funcional/FLUXO_DOCUMENTOS_DOWNLOAD.md) |
+| Guia de execução penal completa | [Guia de execução penal completa](funcional/FLUXO_GUIA_COMPLETA.md) |
+| Guia de execução penal resumida (PDF) | [Guia resumida](funcional/FLUXO_GUIA_RESUMIDA.md) |
+
+### APIs e integrações
+
+| Para entender… | Consulte |
+| --- | --- |
+| Recursos REST de incidentes e movimentos (sem tela web) | [API de incidentes e movimentos](funcional/FLUXO_INCIDENTES_API.md) |
+| Histórico da pena (API e uso nas guias) | [API de histórico da pena](funcional/FLUXO_HISTORICO_PENA_API.md) |
+| Frações da pena pela API e limites da chamada Oracle | [Consulta de frações da pena](funcional/FLUXO_FRACOES_PENA.md) |
+| Dados do 2º grau (link externo, sem REST local) | [Dados do 2º grau](funcional/FLUXO_DADOS_SEGUNDO_GRAU.md) |
+| Capacidade declarada de download eDocs e limites | [Integração eDocs](integracoes/EDOCS.md) |
+
+As especificações de fluxo, a arquitetura AS-IS, a consolidação de segurança, o catálogo de endpoints, os contratos de eDocs e o manual funcional preliminar estão relacionados nos links acima. Os catálogos de [regras de negócio](funcional/CATALOGO_REGRAS_NEGOCIO.md), de [dependências Oracle](tecnico/DEPENDENCIAS_ORACLE.md) e de [rastreabilidade técnica](tecnico/MATRIZ_RASTREABILIDADE.md) seguem em elaboração.
